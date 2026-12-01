@@ -74,7 +74,7 @@ require_once __DIR__ . '/layout/header.php';
             <div class="kpi-body">
                 <div class="kpi-label">Masuk</div>
                 <div class="kpi-value"><?= $box($tot['masuk_box']) ?></div>
-                <div class="kpi-sub"><?= $kg($tot['masuk_kg']) ?> diterima dari pemasok</div>
+                <div class="kpi-sub"><?= $kg($tot['masuk_kg']) ?> &bull; nilai beli <?= $rp($tot['masuk_nilai']) ?></div>
             </div>
             <div class="kpi-icon-pod"><i data-lucide="package-plus" style="width: 18px; height: 18px;"></i></div>
         </div>

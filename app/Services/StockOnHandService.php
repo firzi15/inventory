@@ -42,6 +42,7 @@ class StockOnHandService
                    SUM($s) AS sisa_box,  COALESCE(SUM(IF($s, l.berat_netto, 0)), 0) AS sisa_kg,
                    COALESCE(SUM(IF($s, l.berat_netto * l.harga_beli_per_kg, 0)), 0) AS sisa_nilai,
                    COUNT(*) AS masuk_box, COALESCE(SUM(l.berat_netto), 0) AS masuk_kg,
+                   COALESCE(SUM(l.berat_netto * l.harga_beli_per_kg), 0) AS masuk_nilai,
                    SUM($k) AS keluar_box, COALESCE(SUM(IF($k, l.berat_netto, 0)), 0) AS keluar_kg,
                    MIN(IF($s, l.created_at, NULL)) AS sisa_tertua
             FROM labels l
@@ -54,7 +55,7 @@ class StockOnHandService
         $rows = [];
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
             foreach (['sisa_box', 'masuk_box', 'keluar_box'] as $c) $r[$c] = (int)$r[$c];
-            foreach (['sisa_kg', 'sisa_nilai', 'masuk_kg', 'keluar_kg'] as $c) $r[$c] = (float)$r[$c];
+            foreach (['sisa_kg', 'sisa_nilai', 'masuk_kg', 'masuk_nilai', 'keluar_kg'] as $c) $r[$c] = (float)$r[$c];
             $r['umur_tertua'] = $r['sisa_tertua'] ? (int)floor((strtotime(date('Y-m-d')) - strtotime(substr($r['sisa_tertua'], 0, 10))) / 86400) : null;
             $tampil = $f['tampil'] ?? '';
             if ($tampil === 'sisa' && $r['sisa_box'] <= 0) continue;
@@ -71,10 +72,10 @@ class StockOnHandService
         foreach ($produk as $r) {
             $j = $r['jenis'];
             $g[$j] ??= ['jenis' => $j, 'jenis_id' => (int)$r['jenis_id'], 'produk' => 0, 'produk_sisa' => 0,
-                        'sisa_box' => 0, 'sisa_kg' => 0.0, 'sisa_nilai' => 0.0, 'masuk_box' => 0, 'masuk_kg' => 0.0, 'keluar_box' => 0, 'keluar_kg' => 0.0];
+                        'sisa_box' => 0, 'sisa_kg' => 0.0, 'sisa_nilai' => 0.0, 'masuk_box' => 0, 'masuk_kg' => 0.0, 'masuk_nilai' => 0.0, 'keluar_box' => 0, 'keluar_kg' => 0.0];
             $g[$j]['produk']++;
             if ($r['sisa_box'] > 0) $g[$j]['produk_sisa']++;
-            foreach (['sisa_box', 'sisa_kg', 'sisa_nilai', 'masuk_box', 'masuk_kg', 'keluar_box', 'keluar_kg'] as $c) $g[$j][$c] += $r[$c];
+            foreach (['sisa_box', 'sisa_kg', 'sisa_nilai', 'masuk_box', 'masuk_kg', 'masuk_nilai', 'keluar_box', 'keluar_kg'] as $c) $g[$j][$c] += $r[$c];
         }
         ksort($g, SORT_NATURAL | SORT_FLAG_CASE);
         return array_values($g);
@@ -83,10 +84,10 @@ class StockOnHandService
     /** Total keseluruhan dari baris produk. */
     public static function total(array $produk): array
     {
-        $t = ['produk' => count($produk), 'produk_sisa' => 0, 'sisa_box' => 0, 'sisa_kg' => 0.0, 'sisa_nilai' => 0.0, 'masuk_box' => 0, 'masuk_kg' => 0.0, 'keluar_box' => 0, 'keluar_kg' => 0.0];
+        $t = ['produk' => count($produk), 'produk_sisa' => 0, 'sisa_box' => 0, 'sisa_kg' => 0.0, 'sisa_nilai' => 0.0, 'masuk_box' => 0, 'masuk_kg' => 0.0, 'masuk_nilai' => 0.0, 'keluar_box' => 0, 'keluar_kg' => 0.0];
         foreach ($produk as $r) {
             if ($r['sisa_box'] > 0) $t['produk_sisa']++;
-            foreach (['sisa_box', 'sisa_kg', 'sisa_nilai', 'masuk_box', 'masuk_kg', 'keluar_box', 'keluar_kg'] as $c) $t[$c] += $r[$c];
+            foreach (['sisa_box', 'sisa_kg', 'sisa_nilai', 'masuk_box', 'masuk_kg', 'masuk_nilai', 'keluar_box', 'keluar_kg'] as $c) $t[$c] += $r[$c];
         }
         return $t;
     }
