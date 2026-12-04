@@ -120,37 +120,38 @@ require_once __DIR__ . '/layout/header.php';
 
 <!-- 1. KARTU RINGKASAN KPI UTAMA (FISIK & VALUASI FINANSIAL) -->
 <div class="grid grid-cols-4 kpi-clean" style="margin-bottom: 24px;">
+    <?php $gudang = StockService::ringkasGudangUtama(); ?>
     <div class="kpi-card">
         <div class="kpi-body">
             <div class="kpi-label">Total Stok Fisik</div>
-            <div class="kpi-value"><?= Helper::formatKg($grandTotalKg) ?></div>
-            <div class="kpi-sub"><?= Helper::formatNumber($grandTotalLabel) ?> kemasan aktif</div>
+            <div class="kpi-value"><?= Helper::formatKg($gudang['kg']) ?></div>
+            <div class="kpi-sub"><?= Helper::formatNumber((int)$gudang['box']) ?> box di gudang utama</div>
         </div>
         <div class="kpi-icon-pod"><i data-lucide="layers" style="width: 18px; height: 18px;"></i></div>
     </div>
 
     <div class="kpi-card">
         <div class="kpi-body">
-            <div class="kpi-label">Nilai Stok di Mitra (HPP)</div>
-            <div class="kpi-value"><?= Helper::formatRupiah($grandTotalValuasi) ?></div>
-            <div class="kpi-sub">Harga beli saat barang diterima &bull; Estimasi jual <?= Helper::formatRupiah($grandTotalJual) ?></div>
+            <div class="kpi-label">Nilai Stok Gudang (HPP)</div>
+            <div class="kpi-value"><?= Helper::formatRupiah($gudang['nilai']) ?></div>
+            <div class="kpi-sub">Harga beli saat barang diterima</div>
         </div>
         <div class="kpi-icon-pod"><i data-lucide="wallet" style="width: 18px; height: 18px;"></i></div>
     </div>
 
     <div class="kpi-card">
         <div class="kpi-body">
-            <div class="kpi-label">Mitra Terisi Stok</div>
-            <div class="kpi-value"><?= $mitraWithStockCount ?><span class="kpi-unit">/ <?= count($mitraList) ?> mitra</span></div>
-            <div class="kpi-sub">Per gudang Accurate</div>
+            <div class="kpi-label">Produk Ada Stok</div>
+            <div class="kpi-value"><?= (int)$gudang['produk'] ?><span class="kpi-unit">produk</span></div>
+            <div class="kpi-sub">Dari <?= (int)$gudang['pemasok'] ?> pemasok</div>
         </div>
-        <div class="kpi-icon-pod"><i data-lucide="building-2" style="width: 18px; height: 18px;"></i></div>
+        <div class="kpi-icon-pod"><i data-lucide="package" style="width: 18px; height: 18px;"></i></div>
     </div>
 
     <div class="kpi-card">
         <div class="kpi-body">
             <div class="kpi-label">Rata-rata HPP per Kg</div>
-            <div class="kpi-value"><?= Helper::formatRupiah($avgValuasiPerKg) ?><span class="kpi-unit">/kg</span></div>
+            <div class="kpi-value"><?= Helper::formatRupiah($gudang['hpp_per_kg']) ?><span class="kpi-unit">/kg</span></div>
             <div class="kpi-sub">Dihitung tertimbang</div>
         </div>
         <div class="kpi-icon-pod"><i data-lucide="tag" style="width: 18px; height: 18px;"></i></div>

@@ -830,6 +830,21 @@ class StockService {
             'labels'  => $labels
         ];
     }
+
+    /** Ringkasan stok aktif di gudang utama (belum keluar ke mitra), dinilai harga beli. */
+    public static function ringkasGudangUtama(): array
+    {
+        $r = Database::getConnection()->query("
+            SELECT COUNT(*) AS box, COALESCE(SUM(berat_netto), 0) AS kg,
+                   COALESCE(SUM(berat_netto * harga_beli_per_kg), 0) AS nilai,
+                   COUNT(DISTINCT item_id) AS produk, COUNT(DISTINCT pemasok_id) AS pemasok
+            FROM labels WHERE status = 'AKTIF' AND mitra_id IS NULL
+        ")->fetch(\PDO::FETCH_ASSOC);
+        $r['kg'] = (float)$r['kg'];
+        $r['nilai'] = (float)$r['nilai'];
+        $r['hpp_per_kg'] = $r['kg'] > 0 ? $r['nilai'] / $r['kg'] : 0.0;
+        return $r;
+    }
 }
 
 
