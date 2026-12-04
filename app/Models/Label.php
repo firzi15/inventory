@@ -356,6 +356,9 @@ class Label {
         ");
         $stmt->execute([trim($noSj)]);
         $rows = $stmt->fetchAll();
+        // Nilai penerimaan = berat x harga beli. Kolom total_nilai label ditimpa nilai jual saat box keluar ke mitra.
+        foreach ($rows as &$r) $r['total_nilai'] = round((float)$r['berat_netto'] * (float)$r['harga_beli_per_kg'], 2);
+        unset($r);
 
         $totalBox = count($rows);
         $totalBerat = 0.0;
@@ -1571,8 +1574,8 @@ class Label {
                    MIN(l.created_at) AS mulai
             FROM labels l
             LEFT JOIN pemasok p ON p.id = l.pemasok_id
-            WHERE l.status = 'AKTIF'
-              AND l.pemasok_id IS NOT NULL AND l.mitra_id IS NULL
+            WHERE ((l.status = 'AKTIF' AND l.mitra_id IS NULL) OR l.status = 'KELUAR')
+              AND l.pemasok_id IS NOT NULL
               AND l.no_surat_jalan IS NOT NULL AND l.no_surat_jalan <> ''
               AND NOT EXISTS (
                   SELECT 1 FROM purchase_invoices pi

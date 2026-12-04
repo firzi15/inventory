@@ -30,6 +30,9 @@ if ($semuaBatal) {
 
 $barcodeSjSvg = BarcodeService::generateCode128Svg($sjData['no_surat_jalan'], 56, 1.6);
 $labels = $sjData['all_labels'] ?? [];
+// Nominal penerimaan = berat x harga beli. Kolom total_nilai label ditimpa nilai jual saat box keluar ke mitra.
+foreach ($labels as &$lbNilai) $lbNilai['total_nilai'] = round((float)($lbNilai['berat_netto'] ?? 0) * (float)($lbNilai['harga_beli_per_kg'] ?? 0), 2);
+unset($lbNilai);
 
 // Rekap per produk bila dalam 1 SJ ada beberapa produk
 $uniqueItems = [];
