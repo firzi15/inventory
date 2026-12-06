@@ -219,7 +219,7 @@ require_once __DIR__ . '/layout/header.php';
                             <td style="text-align: center; color: var(--text-muted);"><?= $i + 1 ?></td>
                             <td>
                                 <strong style="color: var(--text-main);"><?= htmlspecialchars($r['nama_item']) ?></strong>
-                                <div style="font-size: 11px; color: var(--text-muted);"><?= htmlspecialchars($r['kode_item']) ?></div>
+                                <div class="no-print" style="font-size: 11px; color: var(--text-muted);"><?= htmlspecialchars($r['kode_item']) ?></div>
                             </td>
                             <td class="soh-angka soh-sisa <?= $habis ? 'soh-redup' : '' ?>"><?= number_format($r['sisa_box']) ?></td>
                             <td class="soh-angka soh-sisa <?= $habis ? 'soh-redup' : '' ?>"><?= $kg($r['sisa_kg']) ?></td>
