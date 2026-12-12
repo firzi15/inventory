@@ -55,11 +55,24 @@ foreach ($items as &$it) {
 unset($it);
 if (!empty($trx['total_nilai_jual']) && (float)$trx['total_nilai_jual'] > 0) $grandTotalJual = (float)$trx['total_nilai_jual'];
 
-// Setor = setoran (Payment In) yang sudah dialokasikan ke nota ini; Sisa Bon = total - setor. Selalu mengikuti data terbaru.
-$stSetor = \App\Core\Database::getConnection()->prepare("SELECT COALESCE(SUM(nominal_alokasi), 0) FROM ar_alokasi_pembayaran WHERE transaksi_stok_id = ?");
+// Buku bon berjalan per mitra (selalu mengikuti data terbaru):
+//   Sisa Bon Sebelumnya = sisa semua nota mitra ini yang terbit sebelum SJ ini (nota batal tidak dihitung)
+//   Setor               = setoran (Payment In) yang dialokasikan ke SJ ini
+//   Sisa Bon            = sisa sebelumnya + total SJ ini - setor
+$dbBon = \App\Core\Database::getConnection();
+$stSetor = $dbBon->prepare("SELECT COALESCE(SUM(nominal_alokasi), 0) FROM ar_alokasi_pembayaran WHERE transaksi_stok_id = ?");
 $stSetor->execute([$id]);
 $setorNota = round((float)$stSetor->fetchColumn(), 2);
-$sisaBon = max(0, round($grandTotalJual - $setorNota, 2));
+$stSebelum = $dbBon->prepare("
+    SELECT COALESCE(SUM(GREATEST(t.total_nilai_jual - COALESCE(a.bayar, 0), 0)), 0)
+    FROM transaksi_stok t
+    LEFT JOIN (SELECT transaksi_stok_id, SUM(nominal_alokasi) AS bayar FROM ar_alokasi_pembayaran GROUP BY transaksi_stok_id) a ON a.transaksi_stok_id = t.id
+    WHERE t.mitra_id = ? AND t.jenis_transaksi = 'PENGELUARAN' AND t.id <> ?
+      AND (t.created_at < ? OR (t.created_at = ? AND t.id < ?))
+");
+$stSebelum->execute([$mitraId, $id, $trx['created_at'], $trx['created_at'], $id]);
+$sisaSebelum = round((float)$stSebelum->fetchColumn(), 2);
+$sisaBon = max(0, round($sisaSebelum + $grandTotalJual - $setorNota, 2));
 
 // Rincian serah terima dirangkum per produk (bukan per dus); bila produknya banyak, tabel bersambung ke lembar berikutnya
 $grup = [];
