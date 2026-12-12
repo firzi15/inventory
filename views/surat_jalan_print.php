@@ -55,6 +55,12 @@ foreach ($items as &$it) {
 unset($it);
 if (!empty($trx['total_nilai_jual']) && (float)$trx['total_nilai_jual'] > 0) $grandTotalJual = (float)$trx['total_nilai_jual'];
 
+// Setor = setoran (Payment In) yang sudah dialokasikan ke nota ini; Sisa Bon = total - setor. Selalu mengikuti data terbaru.
+$stSetor = \App\Core\Database::getConnection()->prepare("SELECT COALESCE(SUM(nominal_alokasi), 0) FROM ar_alokasi_pembayaran WHERE transaksi_stok_id = ?");
+$stSetor->execute([$id]);
+$setorNota = round((float)$stSetor->fetchColumn(), 2);
+$sisaBon = max(0, round($grandTotalJual - $setorNota, 2));
+
 // Rincian serah terima dirangkum per produk (bukan per dus); bila produknya banyak, tabel bersambung ke lembar berikutnya
 $grup = [];
 foreach ($items as $it) {
@@ -370,6 +376,10 @@ $jmlKolom = $isAdmin ? 7 : 7;
         </table>
 
         <?php if ($lb['akhir']): ?>
+        <table class="setor-bon" style="margin: 6px 0 0 auto; border-collapse: collapse; font-size: 12px;">
+            <tr><td style="padding: 1px 8px 1px 0;">Setor</td><td style="padding: 1px 4px;">:</td><td class="mono kanan" style="padding: 1px 0;"><?= Helper::formatRupiah($setorNota) ?></td></tr>
+            <tr><td style="padding: 1px 8px 1px 0; font-weight: 700;">Sisa Bon</td><td style="padding: 1px 4px;">:</td><td class="mono kanan" style="padding: 1px 0; font-weight: 700;"><?= Helper::formatRupiah($sisaBon) ?></td></tr>
+        </table>
         <div class="kaki">
         <div class="catatan"><?= $isAdmin
             ? 'Dicatat sebagai Piutang Dagang Mitra Penerima. Penerima wajib memeriksa kondisi dus dan bobot timbangan.'
