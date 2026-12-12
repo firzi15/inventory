@@ -55,24 +55,33 @@ foreach ($items as &$it) {
 unset($it);
 if (!empty($trx['total_nilai_jual']) && (float)$trx['total_nilai_jual'] > 0) $grandTotalJual = (float)$trx['total_nilai_jual'];
 
-// Buku bon berjalan per mitra (selalu mengikuti data terbaru):
-//   Sisa Bon Sebelumnya = sisa semua nota mitra ini yang terbit sebelum SJ ini (nota batal tidak dihitung)
-//   Setor               = setoran (Payment In) yang dialokasikan ke SJ ini
-//   Sisa Bon            = sisa sebelumnya + total SJ ini - setor
+// Buku bon mitra, seperti nota tulisan tangan (selalu mengikuti data terbaru; SJ dan setoran batal tidak dihitung):
+//   Setor    = semua setoran mitra pada tanggal SJ ini (hanya di SJ terakhir hari itu, agar tidak terhitung dua kali)
+//   Sisa Bon = semua bon mitra s.d. SJ ini - semua setoran s.d. tanggal itu
+//   Bon      = utang sebelum SJ ini dan sebelum setoran hari itu = Sisa Bon - total hari ini + setor
+//   Jumlah   = Bon + total hari ini
 $dbBon = \App\Core\Database::getConnection();
-$stSetor = $dbBon->prepare("SELECT COALESCE(SUM(nominal_alokasi), 0) FROM ar_alokasi_pembayaran WHERE transaksi_stok_id = ?");
-$stSetor->execute([$id]);
-$setorNota = round((float)$stSetor->fetchColumn(), 2);
-$stSebelum = $dbBon->prepare("
-    SELECT COALESCE(SUM(GREATEST(t.total_nilai_jual - COALESCE(a.bayar, 0), 0)), 0)
-    FROM transaksi_stok t
-    LEFT JOIN (SELECT transaksi_stok_id, SUM(nominal_alokasi) AS bayar FROM ar_alokasi_pembayaran GROUP BY transaksi_stok_id) a ON a.transaksi_stok_id = t.id
-    WHERE t.mitra_id = ? AND t.jenis_transaksi = 'PENGELUARAN' AND t.id <> ?
-      AND (t.created_at < ? OR (t.created_at = ? AND t.id < ?))
-");
-$stSebelum->execute([$mitraId, $id, $trx['created_at'], $trx['created_at'], $id]);
-$sisaSebelum = round((float)$stSebelum->fetchColumn(), 2);
-$sisaBon = max(0, round($sisaSebelum + $grandTotalJual - $setorNota, 2));
+$tglSj = substr((string)$trx['created_at'], 0, 10);
+$stAkhir = $dbBon->prepare("SELECT COUNT(*) FROM transaksi_stok WHERE mitra_id = ? AND jenis_transaksi = 'PENGELUARAN' AND DATE(created_at) = ? AND (created_at > ? OR (created_at = ? AND id > ?))");
+$stAkhir->execute([$mitraId, $tglSj, $trx['created_at'], $trx['created_at'], $id]);
+$sjTerakhirHariItu = (int)$stAkhir->fetchColumn() === 0;
+$stNota = $dbBon->prepare("SELECT COALESCE(SUM(total_nilai_jual), 0) FROM transaksi_stok WHERE mitra_id = ? AND jenis_transaksi = 'PENGELUARAN' AND (created_at < ? OR (created_at = ? AND id <= ?))");
+$stNota->execute([$mitraId, $trx['created_at'], $trx['created_at'], $id]);
+$notaSampai = (float)$stNota->fetchColumn();
+$stBayar = $dbBon->prepare("SELECT COALESCE(SUM(jumlah_bayar), 0) FROM ar_pembayaran WHERE mitra_id = ? AND status = 'AKTIF' AND tanggal_bayar " . ($sjTerakhirHariItu ? '<=' : '<') . " ?");
+$stBayar->execute([$mitraId, $tglSj]);
+$bayarSampai = (float)$stBayar->fetchColumn();
+$setorNota = 0.0;
+if ($sjTerakhirHariItu) {
+    $stHari = $dbBon->prepare("SELECT COALESCE(SUM(jumlah_bayar), 0) FROM ar_pembayaran WHERE mitra_id = ? AND status = 'AKTIF' AND tanggal_bayar = ?");
+    $stHari->execute([$mitraId, $tglSj]);
+    $setorNota = round((float)$stHari->fetchColumn(), 2);
+}
+$saldoBon  = round($notaSampai - $bayarSampai, 2);
+$sisaBon   = max(0, $saldoBon);
+$titipan   = max(0, -$saldoBon);
+$bonLama   = round($saldoBon - $grandTotalJual + $setorNota, 2);
+$jumlahBon = round($bonLama + $grandTotalJual, 2);
 
 // Rincian serah terima dirangkum per produk (bukan per dus); bila produknya banyak, tabel bersambung ke lembar berikutnya
 $grup = [];
@@ -390,8 +399,13 @@ $jmlKolom = $isAdmin ? 7 : 7;
 
         <?php if ($lb['akhir']): ?>
         <table class="setor-bon" style="margin: 6px 0 0 auto; border-collapse: collapse; font-size: 12px;">
+            <tr><td style="padding: 1px 8px 1px 0;">Bon</td><td style="padding: 1px 4px;">:</td><td class="mono kanan" style="padding: 1px 0;"><?= Helper::formatRupiah($bonLama) ?></td></tr>
+            <tr><td style="padding: 1px 8px 1px 0;">Jumlah</td><td style="padding: 1px 4px;">:</td><td class="mono kanan" style="padding: 1px 0; border-top: 1px solid #000;"><?= Helper::formatRupiah($jumlahBon) ?></td></tr>
             <tr><td style="padding: 1px 8px 1px 0;">Setor</td><td style="padding: 1px 4px;">:</td><td class="mono kanan" style="padding: 1px 0;"><?= Helper::formatRupiah($setorNota) ?></td></tr>
-            <tr><td style="padding: 1px 8px 1px 0; font-weight: 700;">Sisa Bon</td><td style="padding: 1px 4px;">:</td><td class="mono kanan" style="padding: 1px 0; font-weight: 700;"><?= Helper::formatRupiah($sisaBon) ?></td></tr>
+            <tr><td style="padding: 1px 8px 1px 0; font-weight: 700;">Sisa Bon</td><td style="padding: 1px 4px;">:</td><td class="mono kanan" style="padding: 1px 0; font-weight: 700; border-top: 1px solid #000;"><?= Helper::formatRupiah($sisaBon) ?></td></tr>
+            <?php if ($titipan > 0): ?>
+            <tr><td style="padding: 1px 8px 1px 0;">Titipan</td><td style="padding: 1px 4px;">:</td><td class="mono kanan" style="padding: 1px 0;"><?= Helper::formatRupiah($titipan) ?></td></tr>
+            <?php endif; ?>
         </table>
         <div class="kaki">
         <div class="catatan"><?= $isAdmin
