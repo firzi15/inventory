@@ -1555,30 +1555,10 @@ require_once __DIR__ . '/layout/header.php';
 
     // Helper Render Stiker Barcode (Sticker 70mm x 50mm Sesuai Format Thermal Roll)
     function renderSquareBarcodeCardHtml(lbl, boxIdx = 1, totalBoxes = 1) {
-        const padIndex = String(boxIdx).padStart(2, '0');
         const skuCode = (lbl.nama_item || lbl.kode_item || lbl.sku || '-').trim();
-        // Kode produk di kepala stiker: makin panjang makin kecil hurufnya agar tidak keluar dari kotak;
-        // bila sangat panjang, dipecah dua baris dengan huruf kecil.
-        const skuLebar = 54, skuK = 0.8; // lebar tersedia (px) dan perkiraan lebar huruf kapital tebal (em)
-        const barisSku = (teks, fs) => {
-            let n = 1, kini = 0;
-            for (const w of teks.split(/\s+/)) {
-                const lw = w.length * fs * skuK;
-                if (lw > skuLebar) return 99; // satu kata saja sudah melebihi lebar kotak
-                const sp = kini ? fs * skuK : 0;
-                if (kini + sp + lw <= skuLebar) kini += sp + lw; else { n++; kini = lw; }
-            }
-            return n;
-        };
-        let skuFont = 12.5, skuDuaBaris = false;
-        while (skuFont >= 8 && barisSku(skuCode, skuFont) > 1) skuFont -= 0.5;
-        if (skuFont < 8) {
-            skuDuaBaris = true;
-            skuFont = 7;
-            while (skuFont > 5.5 && barisSku(skuCode, skuFont) > 2) skuFont -= 0.25;
-        }
-        skuFont = Math.round(skuFont * 100) / 100;
-        const skuGaya = `font-size: ${skuFont}px; max-width: 54px; ` + (skuDuaBaris ? 'white-space: normal; text-align: center; line-height: 1.05; word-break: break-word;' : 'white-space: nowrap; line-height: 1;');
+        // Nama produk di tengah stiker (di atas barcode): satu baris, huruf mengecil bila nama panjang agar tidak terpotong
+        const namaProduk = skuCode;
+        const namaFont = Math.round(Math.max(8, Math.min(19, 221 / (Math.max(namaProduk.length, 1) * 0.72))) * 10) / 10;
         const noSj = (lbl.no_surat_jalan || '').trim();
         const weightVal = parseFloat(lbl.berat_netto || 0).toFixed(2);
         const labelDateStr = lbl.created_at ? new Date(lbl.created_at).toLocaleDateString('id-ID') : new Date().toLocaleDateString('id-ID');
@@ -1618,36 +1598,30 @@ require_once __DIR__ . '/layout/header.php';
         }
 
         return `
-            <div class="square-sheet-card" style="box-sizing: border-box; width: 64mm; height: 46mm; border: 2px solid #000; background: #fff; color: #000; font-family: 'Plus Jakarta Sans', Arial, Helvetica, sans-serif; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; page-break-inside: avoid; margin: 0; padding: 0;">
+            <div class="square-sheet-card" style="-webkit-text-stroke: 0.3px #000; box-sizing: border-box; width: 64mm; height: 46mm; border: 2px solid #000; background: #fff; color: #000; font-family: 'Plus Jakarta Sans', Arial, Helvetica, sans-serif; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; page-break-inside: avoid; margin: 0; padding: 0;">
                 <div style="padding: 1.2mm 2.2mm; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #000; flex-shrink: 0; box-sizing: border-box;">
-                    <span style="font-size: 13.5px; font-weight: 800; letter-spacing: -0.2px; color: #000; line-height: 1; white-space: nowrap;">AR_BAROKAH</span>
-                    <div style="border: 1.8px solid #000; border-radius: 2px; display: inline-flex; align-items: stretch; height: 20px; box-sizing: border-box;">
-                        <span style="padding: 0 6px; font-weight: 800; font-size: 12.5px; border-right: 1.8px solid #000; display: flex; align-items: center; justify-content: center; line-height: 1;">#${padIndex}</span>
-                        <span style="padding: 0 4px; font-weight: 800; ${skuGaya} display: flex; align-items: center; justify-content: center; text-transform: uppercase;">${skuDuaBaris ? '<span style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">' + skuCode + '</span>' : skuCode}</span>
+                    <span style="font-size: 16px; font-weight: 800; letter-spacing: 0.6px; color: #000; line-height: 1; white-space: nowrap;">AR_BAROKAH</span>
+                    <div style="border: 1.8px solid #000; border-radius: 2px; display: inline-flex; align-items: stretch; height: 25px; box-sizing: border-box;">
+                        
+                        <span style="padding: 0 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; white-space: nowrap; line-height: 1;"><span style="font-size: 7px; font-weight: 800; color: #000; letter-spacing: 0.4px; text-transform: uppercase;">Netto</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 900; color: #000;">${weightVal} Kg</span></span>
                     </div>
                 </div>
                 <div style="flex: 1; padding: 1.2mm 2.5mm 1mm 2.5mm; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box;">
-                    <div style="display: flex; justify-content: space-between; align-items: baseline;">
-                        ${displaySj ? `
-                        <div style="display: flex; align-items: baseline;">
-                            <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800; color: #000; letter-spacing: 0.1px;">${displaySj}</span>
-                        </div>` : '<div></div>'}
-                        <div style="display: flex; align-items: baseline; gap: 3px;">
-                            <span style="font-size: 12px; font-weight: 800; color: #000;">Netto :</span>
-                            <span style="font-family: 'JetBrains Mono', monospace; font-size: 14.5px; font-weight: 900; color: #000;">${weightVal} Kg</span>
-                        </div>
+                    <div style="display: flex; justify-content: center; align-items: center; min-height: 18px;">
+                        <span style="font-size: ${namaFont}px; font-weight: 800; color: #000; text-transform: uppercase; white-space: nowrap; line-height: 1.1;">${namaProduk}</span>
                     </div>
                     <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0.5mm 0;">
                         <div class="square-barcode-svg" style="width: 100%; height: 17mm; max-height: 17mm; display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--bg-card);">
                             ${barcodeSvg}
                         </div>
-                        <div style="font-size: 12px; font-weight: 800; font-family: 'JetBrains Mono', monospace; letter-spacing: 0.8px; color: #000; margin-top: 0.5mm; text-align: center; line-height: 1;">
+                        <div style="font-size: 14px; font-weight: 800; font-family: 'JetBrains Mono', monospace; letter-spacing: 0.8px; color: #000; margin-top: 0.5mm; text-align: center; line-height: 1;">
                             ${displayBarcodeNo}
                         </div>
                     </div>
-                    <!-- Baris bawah (tinggi tetap agar tata letak stiker sama): kode jenis + jumlah box di kiri -->
-                    <div style="height: 9px; padding-bottom: 0.5mm; flex-shrink: 0; display: flex; align-items: flex-end;">
-                        <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 800; color: #000; line-height: 9px; letter-spacing: 0.2px;">${kodeUrut}</span>
+                    <!-- Baris bawah (tinggi tetap agar tata letak stiker sama): kode jenis + jumlah box di kiri, nomor surat jalan di kanan -->
+                    <div style="height: 15px; padding-bottom: 0.5mm; flex-shrink: 0; display: flex; align-items: flex-end; justify-content: space-between;">
+                        <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 800; color: #000; line-height: 12px; letter-spacing: 0.2px;">${kodeUrut}</span>
+                        <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 800; color: #000; letter-spacing: 0.1px; line-height: 12px;">${displaySj}</span>
                     </div>
                 </div>
             </div>
