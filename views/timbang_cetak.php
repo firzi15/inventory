@@ -1558,7 +1558,7 @@ require_once __DIR__ . '/layout/header.php';
         const skuCode = (lbl.nama_item || lbl.kode_item || lbl.sku || '-').trim();
         // Nama produk di tengah stiker (di atas barcode): satu baris, huruf mengecil bila nama panjang agar tidak terpotong
         const namaProduk = skuCode;
-        const namaFont = Math.round(Math.max(8, Math.min(19, 221 / (Math.max(namaProduk.length, 1) * 0.72))) * 10) / 10;
+        const namaFont = Math.round(Math.max(8, Math.min(16, 221 / (Math.max(namaProduk.length, 1) * 0.72))) * 10) / 10;
         const noSj = (lbl.no_surat_jalan || '').trim();
         const weightVal = parseFloat(lbl.berat_netto || 0).toFixed(2);
         const labelDateStr = lbl.created_at ? new Date(lbl.created_at).toLocaleDateString('id-ID') : new Date().toLocaleDateString('id-ID');

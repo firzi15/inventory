@@ -53,6 +53,7 @@ $pageInfoMap = [
     'stock_on_hand'        => ['title' => 'Stock On Hand', 'desc' => 'Sisa barang di gudang per jenis dan produk, beserta masuk dan keluar'],
     'barang_datang'        => ['title' => 'Barang Datang', 'desc' => 'Barang yang diterima gudang dari pemasok dan total nilai pembelian'],
     'purchase_book'        => ['title' => 'Purchase Book', 'desc' => 'Riwayat harga beli per artikel dari pemasok'],
+    'profil_produk'        => ['title' => 'Profil Produk', 'desc' => 'Katalog produk beserta foto, harga beli terakhir, dan stok gudang'],
     'coa'                  => ['title' => 'COA', 'desc' => 'Daftar akun dan saldo dari data sumber'],
     'profit_loss'          => ['title' => 'Laba Rugi', 'desc' => 'Penjualan, HPP, dan biaya dari jurnal'],
     'stok_mitra'           => ['title' => 'Saldo Stok Mitra', 'desc' => 'Stok per mitra dan nilai persediaan sebesar harga beli, dicocokkan dengan jurnal'],
@@ -296,7 +297,7 @@ $todayText = $hariIndo[date('w')] . ', ' . date('j') . ' ' . $bulanIndo[(int)dat
             $currentTab = $_GET['tab'] ?? '';
             $isPenerimaanActive = ($currentPage === 'timbang_cetak');
             $isOutboundActive = ($currentPage === 'pengeluaran');
-            $isStokGudangActive = in_array($currentPage, ['stock_on_hand', 'stok_opname', 'barang_datang', 'purchase_book'], true);
+            $isStokGudangActive = in_array($currentPage, ['stock_on_hand', 'stok_opname', 'barang_datang', 'purchase_book', 'profil_produk'], true);
             $isArAgingActive = ($currentPage === 'ar_aging' && $currentTab !== 'nota') || $currentPage === 'ar_ledger';
             $isSalesInvActive = ($currentPage === 'ar_aging' && $currentTab === 'nota');
             $isApAgingActive = ($currentPage === 'ap_aging' && $currentTab !== 'invoices');
@@ -440,7 +441,7 @@ $todayText = $hariIndo[date('w')] . ', ' . date('j') . ' ' . $bulanIndo[(int)dat
                                 </a>
                             </li>
                             <li>
-                                <a href="index.php?page=purchase_book" id="sidebarSubPurchaseBook" class="nav-sub-item <?= ($currentPage === 'purchase_book') ? 'active' : '' ?>" title="Riwayat harga beli tiap produk dari pemasok">
+                                <a href="index.php?page=purchase_book" id="sidebarSubPurchaseBook" class="nav-sub-item <?= in_array($currentPage, ['purchase_book', 'profil_produk'], true) ? 'active' : '' ?>" title="Riwayat harga beli tiap produk dari pemasok">
                                     <i data-lucide="book-marked" style="width: 14px; height: 14px; color: var(--aktif-fg);"></i>
                                     <span>Purchase Book</span>
                                 </a>

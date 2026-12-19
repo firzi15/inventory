@@ -1392,6 +1392,30 @@ if ($action) {
                 ]);
                 exit;
 
+            case 'profil_produk_detail':
+                $itemId = (int)($_GET['item_id'] ?? 0);
+                $detail = \App\Services\ProfilProdukService::detail($itemId);
+                if (!$detail) {
+                    Helper::jsonResponse(['success' => false, 'message' => 'Produk tidak ditemukan.'], 404);
+                }
+                Helper::jsonResponse(['success' => true, 'data' => $detail]);
+                exit;
+
+            case 'profil_produk_simpan':
+                $role = $_SESSION['user_login']['role'] ?? '';
+                if (!\App\Services\ProfilProdukService::bolehEdit($role)) {
+                    Helper::jsonResponse(['success' => false, 'message' => 'Hanya Admin dan Supervisor yang bisa mengubah foto dan deskripsi.'], 403);
+                }
+                $itemId = (int)($_POST['item_id'] ?? 0);
+                $userId = (int)($_SESSION['user_login']['id'] ?? 0);
+                $detail = \App\Services\ProfilProdukService::simpan($itemId, $_POST, $_FILES['fotos'] ?? [], $userId);
+                Helper::jsonResponse([
+                    'success' => true,
+                    'message' => 'Profil produk berhasil disimpan.',
+                    'data'    => $detail,
+                ]);
+                exit;
+
             default:
                 Helper::jsonResponse(['success' => false, 'message' => 'Action tidak dikenali'], 400);
         }
@@ -1458,6 +1482,7 @@ $allowedPages = [
     'profit_loss'                  => __DIR__ . '/views/profit_loss.php',
     'coa'                          => __DIR__ . '/views/coa.php',
     'purchase_book'                => __DIR__ . '/views/book.php',
+    'profil_produk'                => __DIR__ . '/views/profil_produk.php',
     'barang_datang'                => __DIR__ . '/views/barang_datang.php',
     'stock_on_hand'                => __DIR__ . '/views/stock_on_hand.php',
     'stok_mitra'                   => __DIR__ . '/views/stok_mitra.php',

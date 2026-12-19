@@ -121,6 +121,10 @@ require_once __DIR__ . '/layout/header.php';
             <p class="page-subtitle">Riwayat harga beli tiap produk dari setiap pemasok</p>
         </div>
         <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <a href="index.php?page=profil_produk" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 6px;">
+                <i data-lucide="layout-grid" style="width: 16px; height: 16px;"></i>
+                <span>Profil Produk</span>
+            </a>
             <?php include __DIR__ . '/layout/ekspor.php'; ?>
         </div>
     </div>
