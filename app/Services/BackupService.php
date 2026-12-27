@@ -8,7 +8,8 @@
  * Hasil: satu berkas backup_YYYYMMDD_HHMMSS[_auto|_sebelumpulih].zip (atau .tar.gz bila ekstensi zip PHP belum aktif)
  * di folder backup di luar folder web (bawaan: sejajar dengan folder htdocs, atau env BACKUP_DIR).
  *
- * Jenis: manual (tombol), auto (otomatis tiap sekian hari, diatur di menu Backup), sebelumpulih (dibuat otomatis sebelum memulihkan).
+ * Jenis: manual (tombol), auto (otomatis tiap sekian hari, diatur di menu Backup), sebelumpulih (dibuat otomatis sebelum memulihkan),
+ * sebelumkoreksi (dibuat otomatis sebelum koreksi surat jalan disimpan).
  */
 
 namespace App\Services;
@@ -19,9 +20,9 @@ use App\Core\Database;
 class BackupService
 {
     /** Jumlah backup yang disimpan per jenis; yang lebih lama dihapus otomatis. */
-    public const SIMPAN = ['manual' => 30, 'auto' => 24, 'sebelumpulih' => 10];
+    public const SIMPAN = ['manual' => 30, 'auto' => 24, 'sebelumpulih' => 10, 'sebelumkoreksi' => 30];
     public const SIMPAN_TERAKHIR = 30;
-    private const POLA = '/^backup_\d{8}_\d{6}(_auto|_sebelumpulih)?\.(zip|tar\.gz)$/';
+    private const POLA = '/^backup_\d{8}_\d{6}(_auto|_sebelumpulih|_sebelumkoreksi)?\.(zip|tar\.gz)$/';
 
     /** Peran yang boleh membuat, mengunduh, dan menghapus backup. Sementara semua peran; isi ['ADMIN'] untuk membatasi. */
     public const PERAN_BOLEH = null;
@@ -65,6 +66,7 @@ class BackupService
     {
         if (strpos($nama, '_auto.') !== false) return 'auto';
         if (strpos($nama, '_sebelumpulih.') !== false) return 'sebelumpulih';
+        if (strpos($nama, '_sebelumkoreksi.') !== false) return 'sebelumkoreksi';
         return 'manual';
     }
 
@@ -104,7 +106,7 @@ class BackupService
 
         $dir = self::folder();
         $stamp = date('Ymd_His');
-        $akhiran = ['manual' => '', 'auto' => '_auto', 'sebelumpulih' => '_sebelumpulih'][$jenis] ?? '';
+        $akhiran = ['manual' => '', 'auto' => '_auto', 'sebelumpulih' => '_sebelumpulih', 'sebelumkoreksi' => '_sebelumkoreksi'][$jenis] ?? '';
         $sql = $dir . DIRECTORY_SEPARATOR . "tmp_database_{$stamp}{$akhiran}.sql";
 
         $cmd = [self::cariKlien('mysqldump'), '--single-transaction', '--routines', '--triggers', '--default-character-set=utf8mb4',
@@ -166,7 +168,7 @@ class BackupService
         }
 
         $ukuran = (int)filesize($dir . DIRECTORY_SEPARATOR . $nama);
-        $label = ['manual' => 'Backup dibuat', 'auto' => 'Backup otomatis dibuat', 'sebelumpulih' => 'Backup pengaman dibuat sebelum memulihkan'][$jenis] ?? 'Backup dibuat';
+        $label = ['manual' => 'Backup dibuat', 'auto' => 'Backup otomatis dibuat', 'sebelumpulih' => 'Backup pengaman dibuat sebelum memulihkan', 'sebelumkoreksi' => 'Backup pengaman dibuat sebelum koreksi'][$jenis] ?? 'Backup dibuat';
         self::audit($userId, 'BACKUP_DATA', $nama, $label . ' (' . self::ukuranTeks($ukuran) . ', ' . count($berkas) . ' berkas upload)');
         self::rapikan($dir);
         return ['nama' => $nama, 'ukuran' => $ukuran, 'upload' => count($berkas), 'pesan' => "Backup {$nama} selesai (" . self::ukuranTeks($ukuran) . ')'];

@@ -78,6 +78,13 @@ if ($sjTerakhirHariItu) {
     $stHari->execute([$mitraId, $tglSj]);
     $setorNota = round((float)$stHari->fetchColumn(), 2);
 }
+// Beberapa kali setor dalam sehari dirinci satu per satu; jam = waktu setoran diinput
+$daftarSetor = [];
+if ($sjTerakhirHariItu) {
+    $stRinci = $dbBon->prepare("SELECT created_at, jumlah_bayar FROM ar_pembayaran WHERE mitra_id = ? AND status = 'AKTIF' AND tanggal_bayar = ? ORDER BY created_at, id");
+    $stRinci->execute([$mitraId, $tglSj]);
+    $daftarSetor = $stRinci->fetchAll(PDO::FETCH_ASSOC);
+}
 $saldoBon  = round($notaSampai - $bayarSampai, 2);
 $sisaBon   = max(0, $saldoBon);
 $titipan   = max(0, -$saldoBon);
@@ -117,7 +124,7 @@ $mKanan = $kertas === 'setengah' ? $lebarMm - 184 - 3 : $mSisi;
 $tinggiSheet = $tinggiMm - $mAtas - $mBawah - 2;
 $lebarSheet = $lebarMm - $mKiri - $mKanan;
 $dasarMm = $lembarTinggi ? 8.0 : 5.0; // ruang untuk garis dasar lembar
-$barisMm = $lembarTinggi ? 7.4 : 4.9; $kepalaTabelMm = $lembarTinggi ? 8.0 : 5.2; $kakiMm = $lembarTinggi ? 52.0 : 41.0; $kepalaLanjutMm = $lembarTinggi ? 12.0 : 7.0;
+$barisMm = $lembarTinggi ? 7.4 : 4.9; $kepalaTabelMm = $lembarTinggi ? 8.0 : 5.2; $kakiMm = $lembarTinggi ? 52.0 : 41.0; if (count($daftarSetor) > 1) $kakiMm += count($daftarSetor) * ($lembarTinggi ? 4.8 : 4.0); $kepalaLanjutMm = $lembarTinggi ? 12.0 : 7.0;
 $kepalaAwalMm = ($lembarTinggi ? 60.0 : 33.0) + ($adaCatatan ? 4.0 : 0);
 
 $lembar = [];
@@ -403,7 +410,12 @@ $jmlKolom = $isAdmin ? 7 : 7;
         <table class="setor-bon" style="margin: 6px 0 0 auto; border-collapse: collapse; font-size: 12px;">
             <tr><td style="padding: 1px 8px 1px 0;">Bon</td><td style="padding: 1px 4px;">:</td><td class="mono kanan" style="padding: 1px 0;"><?= Helper::formatRupiah($bonLama) ?></td></tr>
             <tr><td style="padding: 1px 8px 1px 0;">Jumlah</td><td style="padding: 1px 4px;">:</td><td class="mono kanan" style="padding: 1px 0; border-top: 1px solid #000;"><?= Helper::formatRupiah($jumlahBon) ?></td></tr>
-            <tr><td style="padding: 1px 8px 1px 0;">Setor</td><td style="padding: 1px 4px;">:</td><td class="mono kanan" style="padding: 1px 0;"><?= Helper::formatRupiah($setorNota) ?></td></tr>
+            <?php if (count($daftarSetor) > 1): ?>
+            <?php foreach ($daftarSetor as $st): ?>
+            <tr><td style="padding: 1px 8px 1px 0;">Setor <?= date('H:i', strtotime($st['created_at'])) ?></td><td style="padding: 1px 4px;">:</td><td class="mono kanan" style="padding: 1px 0;"><?= Helper::formatRupiah($st['jumlah_bayar']) ?></td></tr>
+            <?php endforeach; ?>
+            <?php endif; ?>
+            <tr><td style="padding: 1px 8px 1px 0;"><?= count($daftarSetor) > 1 ? 'Total Setor' : 'Setor' ?></td><td style="padding: 1px 4px;">:</td><td class="mono kanan" style="padding: 1px 0;<?= count($daftarSetor) > 1 ? ' border-top: 1px solid #000;' : '' ?>"><?= Helper::formatRupiah($setorNota) ?></td></tr>
             <tr><td style="padding: 1px 8px 1px 0; font-weight: 700;">Sisa Bon</td><td style="padding: 1px 4px;">:</td><td class="mono kanan" style="padding: 1px 0; font-weight: 700; border-top: 1px solid #000;"><?= Helper::formatRupiah($sisaBon) ?></td></tr>
             <?php if ($titipan > 0): ?>
             <tr><td style="padding: 1px 8px 1px 0;">Titipan</td><td style="padding: 1px 4px;">:</td><td class="mono kanan" style="padding: 1px 0;"><?= Helper::formatRupiah($titipan) ?></td></tr>

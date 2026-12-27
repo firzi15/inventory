@@ -1435,10 +1435,17 @@ if ($action) {
                 }
                 $barisKor = json_decode((string)($_POST['baris'] ?? ''), true);
                 if (!is_array($barisKor)) throw new Exception('Data koreksi tidak valid.');
-                $hasilKor = \App\Services\KoreksiService::simpan((int)($_POST['id'] ?? 0), $barisKor, (string)($_POST['alasan'] ?? ''),
-                    (float)($_POST['total_lama'] ?? 0), (int)($_SESSION['user_login']['id'] ?? 0), $action === 'koreksi_periksa');
+                $uid = (int)($_SESSION['user_login']['id'] ?? 0);
+                $koreksi = fn(bool $simulasi) => \App\Services\KoreksiService::simpan((int)($_POST['id'] ?? 0), $barisKor, (string)($_POST['alasan'] ?? ''),
+                    (float)($_POST['total_lama'] ?? 0), $uid, $simulasi);
+                $hasilKor = $koreksi(true); // diperiksa dulu, supaya backup hanya dibuat bila koreksinya memang bisa disimpan
+                $cadangan = '';
+                if ($action === 'koreksi_simpan') {
+                    $cadangan = \App\Services\BackupService::buat($uid, 'sebelumkoreksi')['nama']; // gagal backup = koreksi tidak disimpan
+                    $hasilKor = $koreksi(false);
+                }
                 Helper::jsonResponse(['success' => true, 'hasil' => $hasilKor,
-                    'message' => "{$hasilKor['sj']} dikoreksi (Revisi {$hasilKor['revisi']}). Cetak ulang surat jalannya untuk mitra."]);
+                    'message' => "{$hasilKor['sj']} dikoreksi (Revisi {$hasilKor['revisi']}). Cetak ulang surat jalannya untuk mitra. Backup sebelum koreksi: {$cadangan}"]);
                 exit;
 
             // Koreksi penerimaan (berat / harga beli dari pemasok), ikut membetulkan nota mitra yang terkait
@@ -1451,10 +1458,17 @@ if ($action) {
                 }
                 $barisKor = json_decode((string)($_POST['baris'] ?? ''), true);
                 if (!is_array($barisKor)) throw new Exception('Data koreksi tidak valid.');
-                $hasilKor = \App\Services\KoreksiTerimaService::simpan(trim((string)($_POST['sj'] ?? '')), $barisKor, (string)($_POST['alasan'] ?? ''),
-                    (float)($_POST['total_lama'] ?? 0), (int)($_SESSION['user_login']['id'] ?? 0), $action === 'koreksi_masuk_periksa');
+                $uid = (int)($_SESSION['user_login']['id'] ?? 0);
+                $koreksi = fn(bool $simulasi) => \App\Services\KoreksiTerimaService::simpan(trim((string)($_POST['sj'] ?? '')), $barisKor, (string)($_POST['alasan'] ?? ''),
+                    (float)($_POST['total_lama'] ?? 0), $uid, $simulasi);
+                $hasilKor = $koreksi(true);
+                $cadangan = '';
+                if ($action === 'koreksi_masuk_simpan') {
+                    $cadangan = \App\Services\BackupService::buat($uid, 'sebelumkoreksi')['nama'];
+                    $hasilKor = $koreksi(false);
+                }
                 Helper::jsonResponse(['success' => true, 'hasil' => $hasilKor,
-                    'message' => "{$hasilKor['sj']} dikoreksi (Revisi {$hasilKor['revisi']})."]);
+                    'message' => "{$hasilKor['sj']} dikoreksi (Revisi {$hasilKor['revisi']}). Backup sebelum koreksi: {$cadangan}"]);
                 exit;
 
             default:

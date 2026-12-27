@@ -88,6 +88,7 @@ require_once __DIR__ . '/layout/header.php';
                 <li>Harga turun pada nota yang sudah dibayar: kelebihannya dipakai untuk nota lain yang belum lunas, sisanya jadi titipan mitra.</li>
                 <li>Salah box, produk, atau mitra: batalkan surat jalan lalu buat ulang.</li>
             <?php endif; ?>
+            <li>Backup dibuat otomatis setiap kali koreksi disimpan. Daftarnya ada di menu Backup.</li>
             <li>Tanggal yang sudah ditutup harus dibuka dulu di menu Tutup Harian.</li>
             <li>Setiap koreksi tercatat di riwayat. Cetak ulang surat jalan yang bertanda <b>REVISI</b> untuk mitra.</li>
         </ul>

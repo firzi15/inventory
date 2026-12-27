@@ -32,7 +32,7 @@ $bolehPulih = BackupService::bolehPulih($_SESSION['user_login']['role'] ?? '');
 $autoInfo = BackupService::infoOtomatis();
 $jarakHari = $galat ? BackupService::HARI_BAWAAN : BackupService::jarakHari();
 $berikutnya = $galat ? null : BackupService::jadwalBerikutnya();
-$namaJenis = ['manual' => 'Manual', 'auto' => 'Otomatis', 'sebelumpulih' => 'Pengaman'];
+$namaJenis = ['manual' => 'Manual', 'auto' => 'Otomatis', 'sebelumpulih' => 'Pengaman', 'sebelumkoreksi' => 'Sebelum koreksi'];
 
 require_once __DIR__ . '/layout/header.php';
 ?>
