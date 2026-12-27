@@ -10,7 +10,7 @@ class Migrasi
     private static bool $done = false;
 
     /** Naikkan angka ini setiap menambah langkah migrasi baru supaya semua server menjalankannya sekali lagi. */
-    private const VERSI = 3; // v3: kolom deskripsi produk & tabel produk_foto
+    private const VERSI = 5; // v4: tabel koreksi_nota, v5: koreksi_terima
 
     private static function berkasPenanda(): string
     {
@@ -33,6 +33,8 @@ class Migrasi
             $db->query("SELECT id FROM log_harga LIMIT 0");
             $db->query("SELECT deskripsi FROM items LIMIT 0");
             $db->query("SELECT id FROM produk_foto LIMIT 0");
+            $db->query("SELECT id FROM koreksi_nota LIMIT 0");
+            $db->query("SELECT id FROM koreksi_terima LIMIT 0");
             if (!$db->query("SELECT 1 FROM coa_akun WHERE kode = '2100'")->fetchColumn()) return false;
             return true;
         } catch (\Throwable $e) {
@@ -85,6 +87,7 @@ class Migrasi
         \App\Services\KasService::ensureTable();
         \App\Services\PeriodeService::ensureTable();
         \App\Services\ProfilProdukService::ensureTables();
+        \App\Services\KoreksiTerimaService::ensureTable();
 
         self::$done = true;
         @file_put_contents(self::berkasPenanda(), date('c'));

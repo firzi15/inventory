@@ -6,7 +6,7 @@ use PDO;
 
 /**
  * Profil Produk: katalog produk dengan foto, deskripsi, harga beli terakhir, dan stok gudang.
- * Perubahan foto dan deskripsi hanya diizinkan untuk role ADMIN dan SUPERVISOR.
+ * Menambah foto: ADMIN, SUPERVISOR, dan operator. Hapus foto, foto utama, dan deskripsi: ADMIN dan SUPERVISOR.
  */
 class ProfilProdukService
 {
@@ -16,6 +16,11 @@ class ProfilProdukService
     public static function bolehEdit(string $role): bool
     {
         return in_array(strtoupper(trim($role)), ['ADMIN', 'SUPERVISOR'], true);
+    }
+
+    public static function bolehUpload(string $role): bool
+    {
+        return self::bolehEdit($role) || str_starts_with(strtoupper(trim($role)), 'OPERATOR');
     }
 
     public static function ensureTables(): void
@@ -200,8 +205,9 @@ class ProfilProdukService
      * Simpan deskripsi dan foto produk.
      * $data: deskripsi, hapus_semua (0/1), hapus_ids (array/comma), utama_key ('existing:ID' atau 'new:IDX')
      * $files: $_FILES['fotos']
+     * $bolehEdit false (operator): hanya menambah foto; deskripsi, hapus, dan pilihan foto utama diabaikan.
      */
-    public static function simpan(int $itemId, array $data, array $files, int $userId): array
+    public static function simpan(int $itemId, array $data, array $files, int $userId, bool $bolehEdit): array
     {
         $db = Database::getConnection();
         self::ensureTables();
@@ -213,6 +219,9 @@ class ProfilProdukService
             throw new \RuntimeException('Produk tidak ditemukan.');
         }
 
+        if (!$bolehEdit) {
+            $data = [];
+        }
         $deskripsi = self::validasiDeskripsi((string)($data['deskripsi'] ?? ''));
         $hapusSemua = !empty($data['hapus_semua']) && (string)$data['hapus_semua'] !== '0';
         $hapusIds = [];
@@ -265,7 +274,13 @@ class ProfilProdukService
 
         $db->beginTransaction();
         try {
-            $db->prepare("UPDATE items SET deskripsi = ? WHERE id = ?")->execute([$deskripsi !== '' ? $deskripsi : null, $itemId]);
+            if ($bolehEdit) {
+                $db->prepare("UPDATE items SET deskripsi = ? WHERE id = ?")->execute([$deskripsi !== '' ? $deskripsi : null, $itemId]);
+            } else {
+                // Pertahankan foto utama yang sudah dipilih Admin/Supervisor
+                $utamaLama = (int)$db->query("SELECT id FROM produk_foto WHERE item_id = " . (int)$itemId . " AND is_utama = 1 LIMIT 1")->fetchColumn();
+                $utamaKey = $utamaLama > 0 ? 'existing:' . $utamaLama : '';
+            }
 
             if ($hapusSemua) {
                 $old = $db->prepare("SELECT path FROM produk_foto WHERE item_id = ?");

@@ -13,6 +13,12 @@ $pageTitle = 'Laba Rugi';
 
 use App\Core\Periode;
 
+// Tab Estimasi Stok: tidak memakai periode, jadi dipisah ke view sendiri
+if (($_GET['tab'] ?? '') === 'estimasi') {
+    require __DIR__ . '/estimasi_stok.php';
+    return;
+}
+
 $tab = ($_GET['tab'] ?? '') === 'laba_sj' || ($_GET['tab'] ?? '') === 'riwayat_sj' ? 'laba_sj' : 'ringkasan';
 
 // Periode: bawaan bulan ini; bisa hari, minggu, bulan, YTD, atau tanggal bebas

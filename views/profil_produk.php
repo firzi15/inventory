@@ -9,6 +9,7 @@ use App\Services\ProfilProdukService;
 
 $pageTitle = 'Profil Produk';
 $bolehEdit = ProfilProdukService::bolehEdit($_SESSION['user_login']['role'] ?? '');
+$bolehUpload = ProfilProdukService::bolehUpload($_SESSION['user_login']['role'] ?? '');
 
 $q         = trim((string)($_GET['q'] ?? ''));
 $jenisId   = (int)($_GET['jenis'] ?? 0);
@@ -535,6 +536,28 @@ require_once __DIR__ . '/layout/header.php';
         padding: 6px 4px;
     }
     .pp-btn-danger-text:hover { text-decoration: underline; }
+
+    /* HP: modal selayar penuh, target sentuh lebih besar */
+    @media (max-width: 720px) {
+        .pp-modal-backdrop { padding: 0; }
+        .pp-modal { max-width: none; height: 100vh; height: 100dvh; max-height: none; border: none; border-radius: 0; }
+        .pp-modal-head { padding: 12px 14px 10px; }
+        .pp-modal-title { font-size: 16px; }
+        .pp-modal-close { min-width: 44px; min-height: 44px; }
+        .pp-modal-body { flex: 1; min-height: 0; padding: 14px; align-content: start; grid-template-columns: minmax(0, 1fr); }
+        .pp-thumb-strip { gap: 10px; }
+        .pp-mini-thumb, .pp-mini-add { width: 96px; height: 76px; }
+        .pp-mini-star, .pp-mini-del { width: 32px; height: 32px; font-size: 17px; line-height: 32px; }
+        .pp-dropzone { padding: 18px 12px; }
+        .pp-file-list { max-height: none; overflow: visible; }
+        .pp-file-name { min-width: 0; }
+        #ppDeskripsiInput { font-size: 16px; }
+        .pp-modal-foot { flex-wrap: wrap; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); }
+        .pp-modal-foot > div:last-child { flex: 1; justify-content: flex-end; }
+        .pp-modal-foot .btn { min-height: 44px; justify-content: center; }
+        .pp-modal-foot .btn-primary { flex: 1; }
+        .pp-link-profil { min-height: 36px; }
+    }
 </style>
 
 <div class="content-wrapper">
@@ -819,11 +842,11 @@ require_once __DIR__ . '/layout/header.php';
 
                 <div class="pp-thumb-strip" id="ppThumbStrip"></div>
 
-                <?php if ($bolehEdit): ?>
+                <?php if ($bolehUpload): ?>
                 <div class="pp-dropzone" id="ppDropzone" onclick="document.getElementById('ppFileInput').click();">
                     <i data-lucide="upload" style="width: 20px; height: 20px; color: var(--primary, #0284c7);"></i>
-                    <div class="pp-dropzone-title">Tarik foto ke sini, atau <span>pilih file</span></div>
-                    <div class="pp-dropzone-sub">JPG, PNG, atau WEBP &middot; maksimal 3 MB per foto</div>
+                    <div class="pp-dropzone-title" id="ppDropzoneTitle">Ketuk untuk <span>pilih foto</span> (bisa lebih dari satu)</div>
+                    <div class="pp-dropzone-sub">JPG, PNG, atau WEBP &middot; maksimal 3 MB, foto lebih besar otomatis dikecilkan</div>
                     <input type="file" id="ppFileInput" accept="image/jpeg,image/png,image/webp" multiple style="display: none;">
                 </div>
                 <?php endif; ?>
@@ -845,7 +868,7 @@ require_once __DIR__ . '/layout/header.php';
                 <div class="pp-info-box">
                     Foto otomatis dipotong 4:3 dan dikecilkan supaya halaman tetap ringan. Klik &#9733; pada foto untuk menjadikannya foto utama.
                 </div>
-                <div class="pp-perm-note">Hanya Admin dan Supervisor yang bisa mengubah foto dan deskripsi.</div>
+                <div class="pp-perm-note">Operator bisa menambah foto. Hapus foto, foto utama, dan deskripsi hanya oleh Admin dan Supervisor.</div>
             </div>
         </div>
 
@@ -857,7 +880,7 @@ require_once __DIR__ . '/layout/header.php';
             </div>
             <div style="display: flex; gap: 8px; align-items: center;">
                 <button type="button" class="btn btn-outline" onclick="tutupModalProfil()">Batal</button>
-                <?php if ($bolehEdit): ?>
+                <?php if ($bolehUpload): ?>
                 <button type="button" class="btn btn-primary" id="ppBtnSimpan" onclick="simpanModalProfil()">Simpan</button>
                 <?php endif; ?>
             </div>
@@ -868,6 +891,10 @@ require_once __DIR__ . '/layout/header.php';
 <script>
 (function () {
     const bolehEdit = <?= $bolehEdit ? 'true' : 'false' ?>;
+    const bolehUpload = <?= $bolehUpload ? 'true' : 'false' ?>;
+    const MAX_BYTES = <?= ProfilProdukService::MAX_FILE_BYTES ?>;
+    const MAX_PER_SIMPAN = <?= max(1, (int)ini_get('max_file_uploads') ?: 20) ?>;
+    let sedangProses = false;
     const state = {
         itemId: 0,
         existing: [],   // [{ id, path, nama_file, ukuran_bytes, is_utama }]
@@ -958,10 +985,10 @@ require_once __DIR__ . '/layout/header.php';
             stripHtml += '<div class="pp-mini-thumb ' + (isSel ? 'active' : '') + '" onclick="ppPilihPreview(\'' + esc(item.key) + '\')">'
                 + '<img src="' + esc(item.url) + '" alt="">'
                 + (bolehEdit ? '<button type="button" class="pp-mini-star ' + (isMain ? 'is-main' : '') + '" title="Jadikan foto utama" onclick="event.stopPropagation(); ppSetUtama(\'' + esc(item.key) + '\')">&#9733;</button>' : '')
-                + (bolehEdit ? '<button type="button" class="pp-mini-del" title="Hapus foto" onclick="event.stopPropagation(); ppHapusSatu(\'' + esc(item.key) + '\')">&times;</button>' : '')
+                + (bolehEdit || item.key.startsWith('new:') ? '<button type="button" class="pp-mini-del" title="Hapus foto" onclick="event.stopPropagation(); ppHapusSatu(\'' + esc(item.key) + '\')">&times;</button>' : '')
                 + '</div>';
         });
-        if (bolehEdit) {
+        if (bolehUpload) {
             stripHtml += '<button type="button" class="pp-mini-add" title="Tambah foto" onclick="document.getElementById(\'ppFileInput\').click();">+</button>';
         }
         strip.innerHTML = stripHtml;
@@ -987,50 +1014,43 @@ require_once __DIR__ . '/layout/header.php';
         }
     }
 
+    // Potong 4:3 dan kecilkan; foto sebesar apa pun diterima lalu diturunkan sampai di bawah MAX_BYTES
     function cropTo4x3(file) {
         return new Promise((resolve, reject) => {
-            if (file.size > 3 * 1024 * 1024) {
-                reject(new Error('Ukuran file "' + file.name + '" melebihi 3 MB.'));
-                return;
-            }
-            const reader = new FileReader();
-            reader.onerror = () => reject(new Error('Gagal membaca file "' + file.name + '".'));
-            reader.onload = () => {
-                const img = new Image();
-                img.onerror = () => reject(new Error('Format gambar "' + file.name + '" tidak valid.'));
-                img.onload = () => {
-                    const targetRatio = 4 / 3;
-                    const srcRatio = img.width / img.height;
-                    let sx = 0, sy = 0, sw = img.width, sh = img.height;
-                    if (srcRatio > targetRatio) {
-                        sw = img.height * targetRatio;
-                        sx = (img.width - sw) / 2;
-                    } else if (srcRatio < targetRatio) {
-                        sh = img.width / targetRatio;
-                        sy = (img.height - sh) / 2;
-                    }
-                    const outW = Math.min(1200, Math.round(sw));
-                    const outH = Math.round(outW / targetRatio);
-                    const canvas = document.createElement('canvas');
-                    canvas.width = outW;
-                    canvas.height = outH;
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
+            const srcUrl = URL.createObjectURL(file);
+            const img = new Image();
+            const gagal = msg => { URL.revokeObjectURL(srcUrl); reject(new Error(msg)); };
+            img.onerror = () => gagal('Format gambar "' + file.name + '" tidak valid.');
+            img.onload = () => {
+                const targetRatio = 4 / 3;
+                const srcRatio = img.width / img.height;
+                let sx = 0, sy = 0, sw = img.width, sh = img.height;
+                if (srcRatio > targetRatio) {
+                    sw = img.height * targetRatio;
+                    sx = (img.width - sw) / 2;
+                } else if (srcRatio < targetRatio) {
+                    sh = img.width / targetRatio;
+                    sy = (img.height - sh) / 2;
+                }
+                const mime = file.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
+                const ext = mime === 'image/webp' ? '.webp' : '.jpg';
+                const outName = file.name.replace(/\.[^.]+$/, '') + ext;
+                const canvas = document.createElement('canvas');
 
-                    const mime = file.type === 'image/png' ? 'image/jpeg' : (file.type === 'image/webp' ? 'image/webp' : 'image/jpeg');
-                    const ext = mime === 'image/webp' ? '.webp' : '.jpg';
-                    const outName = file.name.replace(/\.[^.]+$/, '') + ext;
+                const render = lebar => {
+                    canvas.width = lebar;
+                    canvas.height = Math.round(lebar / targetRatio);
+                    canvas.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
                     canvas.toBlob(blob => {
-                        if (!blob) {
-                            reject(new Error('Gagal memproses gambar "' + file.name + '".'));
-                            return;
-                        }
+                        if (!blob) return gagal('Gagal memproses gambar "' + file.name + '".');
+                        if (blob.size > MAX_BYTES && lebar > 400) return render(Math.round(lebar * 0.8));
+                        URL.revokeObjectURL(srcUrl);
                         resolve({ blob, name: outName, size: blob.size, url: URL.createObjectURL(blob) });
                     }, mime, 0.85);
                 };
-                img.src = reader.result;
+                render(Math.min(1200, Math.round(sw)));
             };
-            reader.readAsDataURL(file);
+            img.src = srcUrl;
         });
     }
 
@@ -1052,31 +1072,50 @@ require_once __DIR__ . '/layout/header.php';
     }
 
     async function handleFiles(fileList) {
-        if (!bolehEdit || !fileList || fileList.length === 0) return;
-        for (const f of Array.from(fileList)) {
-            if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type) || !(await isValidImageMagic(f))) {
-                alert('File "' + f.name + '" ditolak. Hanya file gambar asli JPG, PNG, atau WEBP yang diperbolehkan.');
-                continue;
-            }
+        if (!bolehUpload || sedangProses || !fileList || fileList.length === 0) return;
+        const files = Array.from(fileList);
+        const sisa = Math.max(0, MAX_PER_SIMPAN - state.newFiles.length);
+        if (files.length > sisa) {
+            alert('Maksimal ' + MAX_PER_SIMPAN + ' foto per simpan. Simpan dulu, lalu tambahkan sisanya.');
+            files.splice(sisa);
+        }
+        if (files.length === 0) return;
+
+        const itemId = state.itemId;
+        const judul = document.getElementById('ppDropzoneTitle');
+        const judulAwal = judul.innerHTML;
+        const btn = document.getElementById('ppBtnSimpan');
+        sedangProses = true;
+        btn.disabled = true;
+        const ditolak = [];
+        for (let i = 0; i < files.length; i++) {
+            const f = files[i];
+            judul.textContent = 'Memproses foto ' + (i + 1) + ' dari ' + files.length + '...';
             try {
+                if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type) || !(await isValidImageMagic(f))) {
+                    ditolak.push(f.name + ': hanya JPG, PNG, atau WEBP.');
+                    continue;
+                }
                 const processed = await cropTo4x3(f);
+                // Modal ditutup atau pindah produk saat foto masih diproses
+                if (state.itemId !== itemId || !document.getElementById('ppModalBackdrop').classList.contains('open')) {
+                    URL.revokeObjectURL(processed.url);
+                    break;
+                }
                 state.hapusSemua = false;
-                state.newFiles.push({
-                    blob: processed.blob,
-                    name: processed.name,
-                    size: processed.size,
-                    url: processed.url,
-                    progress: 100,
-                    status: 'Selesai'
-                });
+                state.newFiles.push(Object.assign(processed, { progress: 100, status: 'Selesai' }));
                 const newKey = 'new:' + (state.newFiles.length - 1);
                 if (!state.utamaKey) state.utamaKey = newKey;
                 state.selectedKey = newKey;
                 renderModal();
             } catch (err) {
-                alert(err.message);
+                ditolak.push(err.message);
             }
         }
+        judul.innerHTML = judulAwal;
+        btn.disabled = false;
+        sedangProses = false;
+        if (ditolak.length) alert('Sebagian foto tidak bisa ditambahkan:\n' + ditolak.join('\n'));
     }
 
     window.bukaModalProfil = async function (itemId) {
@@ -1143,7 +1182,7 @@ require_once __DIR__ . '/layout/header.php';
     };
 
     window.ppHapusSatu = function (key) {
-        if (!bolehEdit) return;
+        if (!bolehEdit && !(bolehUpload && key.startsWith('new:'))) return;
         if (key.startsWith('existing:')) {
             const id = parseInt(key.slice(9), 10);
             if (!state.deletedIds.includes(id)) state.deletedIds.push(id);
@@ -1169,9 +1208,13 @@ require_once __DIR__ . '/layout/header.php';
     };
 
     window.simpanModalProfil = function () {
-        if (!bolehEdit || !state.itemId) return;
+        if (!bolehUpload || !state.itemId) return;
+        if (!bolehEdit && state.newFiles.length === 0) {
+            alert('Pilih foto terlebih dahulu.');
+            return;
+        }
         const descVal = document.getElementById('ppDeskripsiInput').value;
-        if (polaKode.test(descVal)) {
+        if (bolehEdit && polaKode.test(descVal)) {
             const warn = document.getElementById('ppDescWarn');
             if (warn) warn.style.display = 'block';
             alert('Deskripsi tidak boleh mengandung kode, tag HTML, atau skrip.');

@@ -26,6 +26,7 @@ if (($trx['jenis_transaksi'] ?? '') === 'PENGELUARAN_BATAL') {
 
 $items = $trx['items'] ?? [];
 $noSuratJalan = !empty($trx['no_referensi_eksternal']) ? $trx['no_referensi_eksternal'] : (!empty($trx['no_bast']) ? $trx['no_bast'] : $trx['no_transaksi']);
+$revisi = \App\Services\KoreksiService::jumlahRevisi($id); // sudah dikoreksi: lembar lama di mitra tidak berlaku
 $barcodeSjSvg = BarcodeService::generateCode128Svg($noSuratJalan, 60, 1.8);
 
 $mode = strtolower(trim($_GET['mode'] ?? 'form'));
@@ -324,6 +325,7 @@ $jmlKolom = $isAdmin ? 7 : 7;
             </div>
             <div class="kode">
                 <div class="no mono"><?= htmlspecialchars($noSuratJalan) ?></div>
+                <?php if ($revisi > 0): ?><div class="mono" style="font-weight: 700; text-align: right;">REVISI <?= $revisi ?></div><?php endif; ?>
             </div>
         </div>
 

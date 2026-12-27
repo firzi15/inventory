@@ -623,7 +623,7 @@ require_once __DIR__ . '/layout/header.php';
 <p>Menu: <span class="pj-menu">Pengaturan &gt; Backup</span>. Menyimpan salinan database, bukti setoran (file yang diunggah), dan berkas konfigurasi (.env dan pengaturan Accurate) dalam satu berkas. Simpan satu salinan di luar komputer ini.</p>
 <ul>
     <li><strong>Buat Backup Sekarang</strong> membuat salinan manual. Kartu di atas menunjukkan backup terakhir, jumlah backup, total ukuran, dan folder penyimpanannya.</li>
-    <li><strong>Otomatis tiap bulan.</strong> Sistem membuat backup sendiri sekali sebulan. Bila gagal, kartu merah menampilkan penyebabnya dan sistem mencoba lagi beberapa jam kemudian.</li>
+    <li><strong>Otomatis berkala.</strong> Sistem membuat backup sendiri tiap sekian hari (bawaan 7, bisa diubah di menu Backup Data) saat aplikasi dibuka. Bila gagal, kartu merah menampilkan penyebabnya dan sistem mencoba lagi beberapa jam kemudian.</li>
     <li><strong>Unduh</strong> menyimpan berkas ke komputer yang dipakai. <strong>Unggah Backup</strong> memasukkan berkas backup dari luar supaya bisa dipulihkan.</li>
     <li><strong>Pulihkan</strong> mengembalikan data seperti saat backup dibuat. Semua transaksi sesudah waktu itu hilang dari database. Sistem lebih dulu membuat backup pengaman otomatis dari kondisi sekarang, dan Anda harus mengetik <strong>PULIHKAN</strong> untuk melanjutkan. Pastikan tidak ada pengguna lain yang sedang bekerja.</li>
     <li>Backup lama dihapus otomatis: 30 backup manual terakhir, 24 backup otomatis, dan 10 backup pengaman.</li>

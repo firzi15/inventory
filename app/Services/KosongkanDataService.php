@@ -18,7 +18,7 @@ class KosongkanDataService
 
     /** Kelompok tabel aktivitas yang dikosongkan. */
     public const GRUP = [
-        'stok'   => ['Penerimaan, label barcode, dan pengeluaran', ['labels', 'transaksi_stok_detail', 'transaksi_stok']],
+        'stok'   => ['Penerimaan, label barcode, dan pengeluaran', ['labels', 'transaksi_stok_detail', 'transaksi_stok', 'koreksi_nota', 'koreksi_terima']],
         'faktur' => ['Faktur pembelian dan pembayaran utang/piutang', ['purchase_invoice_items', 'purchase_invoices', 'ap_alokasi_pembayaran', 'ap_pembayaran', 'ar_alokasi_pembayaran', 'ar_pembayaran']],
         'kas'    => ['Kas, bank, rekonsiliasi, dan target setoran', ['kas_transaksi', 'bank_rekonsiliasi', 'bank_mutasi', 'rekonsiliasi_harian_bukti', 'rekonsiliasi_harian', 'target_setoran_harian']],
         'jurnal' => ['Jurnal akuntansi', ['jurnal_baris', 'jurnal']],

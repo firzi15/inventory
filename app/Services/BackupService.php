@@ -8,7 +8,7 @@
  * Hasil: satu berkas backup_YYYYMMDD_HHMMSS[_auto|_sebelumpulih].zip (atau .tar.gz bila ekstensi zip PHP belum aktif)
  * di folder backup di luar folder web (bawaan: sejajar dengan folder htdocs, atau env BACKUP_DIR).
  *
- * Jenis: manual (tombol), auto (otomatis sekali tiap bulan), sebelumpulih (dibuat otomatis sebelum memulihkan).
+ * Jenis: manual (tombol), auto (otomatis tiap sekian hari, diatur di menu Backup), sebelumpulih (dibuat otomatis sebelum memulihkan).
  */
 
 namespace App\Services;
@@ -166,7 +166,7 @@ class BackupService
         }
 
         $ukuran = (int)filesize($dir . DIRECTORY_SEPARATOR . $nama);
-        $label = ['manual' => 'Backup dibuat', 'auto' => 'Backup otomatis bulanan dibuat', 'sebelumpulih' => 'Backup pengaman dibuat sebelum memulihkan'][$jenis] ?? 'Backup dibuat';
+        $label = ['manual' => 'Backup dibuat', 'auto' => 'Backup otomatis dibuat', 'sebelumpulih' => 'Backup pengaman dibuat sebelum memulihkan'][$jenis] ?? 'Backup dibuat';
         self::audit($userId, 'BACKUP_DATA', $nama, $label . ' (' . self::ukuranTeks($ukuran) . ', ' . count($berkas) . ' berkas upload)');
         self::rapikan($dir);
         return ['nama' => $nama, 'ukuran' => $ukuran, 'upload' => count($berkas), 'pesan' => "Backup {$nama} selesai (" . self::ukuranTeks($ukuran) . ')'];
@@ -339,7 +339,7 @@ class BackupService
         return $nama;
     }
 
-    // ------------------------------------------------------------------ Otomatis bulanan
+    // ------------------------------------------------------------------ Otomatis berkala
 
     private static function statusOtomatis(): array
     {
@@ -353,25 +353,56 @@ class BackupService
         return self::statusOtomatis();
     }
 
+    public const HARI_BAWAAN = 7;
+    public const HARI_MAKS = 90;
+
+    /** Jarak backup otomatis dalam hari. Disimpan di folder backup, jadi tidak ikut tertimpa saat database dipulihkan. */
+    public static function jarakHari(): int
+    {
+        $f = self::folder() . DIRECTORY_SEPARATOR . '.auto_setting.json';
+        $j = is_file($f) ? json_decode((string)file_get_contents($f), true) : null;
+        $n = (int)($j['hari'] ?? 0);
+        return $n >= 1 && $n <= self::HARI_MAKS ? $n : self::HARI_BAWAAN;
+    }
+
+    public static function aturJarakHari(int $hari, int $userId): string
+    {
+        if ($hari < 1 || $hari > self::HARI_MAKS) throw new \Exception('Jarak backup otomatis harus 1 sampai ' . self::HARI_MAKS . ' hari.');
+        if (@file_put_contents(self::folder() . DIRECTORY_SEPARATOR . '.auto_setting.json', json_encode(['hari' => $hari])) === false) {
+            throw new \Exception('Pengaturan tidak bisa disimpan di folder backup.');
+        }
+        self::audit($userId, 'ATUR_BACKUP', 'otomatis', "Backup otomatis diatur setiap {$hari} hari");
+        return "Backup otomatis diatur setiap {$hari} hari.";
+    }
+
+    /** Tanggal (Y-m-d) backup otomatis berikutnya: backup terbaru jenis apa pun ditambah jarak hari; hari ini bila sudah lewat. */
+    public static function jadwalBerikutnya(): string
+    {
+        $terbaru = '';
+        foreach (scandir(self::folder()) ?: [] as $f) {
+            if (self::namaValid($f)) $terbaru = max($terbaru, substr($f, 7, 8));
+        }
+        $hariIni = date('Y-m-d');
+        if ($terbaru === '') return $hariIni;
+        return max($hariIni, date('Y-m-d', strtotime($terbaru . ' +' . self::jarakHari() . ' days')));
+    }
+
     /**
-     * Buat backup otomatis bila bulan ini belum ada backup sama sekali. Dipanggil ringan di akhir tiap halaman
+     * Buat backup otomatis bila sudah jatuh jadwal. Dipanggil ringan di akhir tiap halaman
      * (setelah halaman terkirim); pemeriksaan hanya membaca nama berkas. Kegagalan dicoba lagi paling cepat 6 jam kemudian.
      */
-    public static function otomatisBulanan(): void
+    public static function otomatis(): void
     {
         try {
             $dir = self::folder();
-            $bulan = date('Ym');
-            foreach (scandir($dir) ?: [] as $f) {
-                if (self::namaValid($f) && substr($f, 7, 6) === $bulan) return; // bulan ini sudah ada backup
-            }
+            if (self::jadwalBerikutnya() > date('Y-m-d')) return;
             $st = self::statusOtomatis();
             if (($st['ok'] ?? true) === false && time() - (int)($st['waktu'] ?? 0) < 6 * 3600) return;
 
             $kunci = @fopen($dir . DIRECTORY_SEPARATOR . '.auto_lock', 'c');
             if (!$kunci || !flock($kunci, LOCK_EX | LOCK_NB)) return; // sedang dikerjakan permintaan lain
             try {
-                foreach (scandir($dir) ?: [] as $f) if (self::namaValid($f) && substr($f, 7, 6) === $bulan) return;
+                if (self::jadwalBerikutnya() > date('Y-m-d')) return;
                 try {
                     $h = self::buat(0, 'auto');
                     $st = ['ok' => true, 'waktu' => time(), 'pesan' => $h['pesan']];

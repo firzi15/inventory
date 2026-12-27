@@ -46,6 +46,7 @@ $pageInfoMap = [
     'ar_aging'             => ['title' => 'AR Aging', 'desc' => 'Pelacakan umur piutang, setoran cicilan parsial, dan buku kas masuk mitra'],
     'ap_aging'             => ['title' => 'AP Aging', 'desc' => 'Utang surat jalan masuk dan pembayaran kas keluar ke pemasok'],
     'tutup_periode'        => ['title' => 'Tutup Harian', 'desc' => 'Kunci angka tiap hari setelah dicek; hari yang ditutup tidak menerima transaksi atau pembatalan'],
+    'koreksi'              => ['title' => 'Koreksi Surat Jalan', 'desc' => 'Perbaiki berat atau harga surat jalan keluar dan penerimaan'],
     'surat_jalan'          => ['title' => 'Surat Jalan', 'desc' => 'Cetak surat jalan rangkap 3 tanpa harga dan versi internal dengan harga'],
     'backup'               => ['title' => 'Backup Data', 'desc' => 'Simpan salinan database dan bukti setoran; unduh untuk disimpan di luar komputer ini'],
     'kas_bank'             => ['title' => 'Transaksi Kas & Bank', 'desc' => 'Catat biaya tunai/transfer, setoran modal, dan prive; jurnal terbit otomatis'],
@@ -406,6 +407,19 @@ $todayText = $hariIndo[date('w')] . ', ' . date('j') . ' ' . $bulanIndo[(int)dat
                             </div>
                         </a>
                     </li>
+                    <?php if (\App\Core\Akses::lihatLabaRugi()): ?>
+                    <li>
+                        <a href="index.php?page=koreksi" class="nav-item <?= $currentPage === 'koreksi' ? 'active' : '' ?>" title="Perbaiki berat atau harga yang salah">
+                            <div class="nav-item-icon icon-amber">
+                                <i data-lucide="file-pen" style="width: 17px; height: 17px;"></i>
+                            </div>
+                            <div class="nav-item-text">
+                                <span class="nav-item-title">Koreksi Surat Jalan</span>
+                                <span class="nav-item-desc">Ubah berat atau harga</span>
+                            </div>
+                        </a>
+                    </li>
+                    <?php endif; ?>
                     <!-- MENU UTAMA 3: STOK BARANG GUDANG & STOCK OPNAME -->
                     <li class="nav-has-submenu <?= $isStokGudangActive ? 'is-open' : '' ?>" id="menuStokGudang" data-active-page="<?= $isStokGudangActive ? '1' : '' ?>">
                         <a href="javascript:void(0)" class="nav-item <?= $isStokGudangActive ? 'active' : '' ?>" onclick="toggleSidebarSubmenu('menuStokGudang', event)" role="button" aria-expanded="<?= $isStokGudangActive ? 'true' : 'false' ?>" title="Klik untuk menampilkan / menyembunyikan sub menu">
@@ -572,7 +586,7 @@ $todayText = $hariIndo[date('w')] . ', ' . date('j') . ' ' . $bulanIndo[(int)dat
                                 </a>
                             </li>
                             <li>
-                                <a href="index.php?page=profit_loss" class="nav-sub-item <?= ($currentPage === 'profit_loss' && $currentTab !== 'laba_sj' && $currentTab !== 'riwayat_sj') ? 'active' : '' ?>">
+                                <a href="index.php?page=profit_loss" class="nav-sub-item <?= ($currentPage === 'profit_loss' && !in_array($currentTab, ['laba_sj', 'riwayat_sj', 'estimasi'], true)) ? 'active' : '' ?>">
                                     <i data-lucide="scale" style="width: 14px; height: 14px; color: var(--aktif-fg);"></i>
                                     <span>Laba Rugi</span>
                                 </a>
@@ -581,6 +595,12 @@ $todayText = $hariIndo[date('w')] . ', ' . date('j') . ' ' . $bulanIndo[(int)dat
                                 <a href="index.php?page=profit_loss&tab=laba_sj" class="nav-sub-item <?= ($currentPage === 'profit_loss' && ($currentTab === 'laba_sj' || $currentTab === 'riwayat_sj')) ? 'active' : '' ?>">
                                     <i data-lucide="receipt" style="width: 14px; height: 14px; color: var(--ok-fg);"></i>
                                     <span>Detail Laba</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="index.php?page=profit_loss&tab=estimasi" class="nav-sub-item <?= ($currentPage === 'profit_loss' && $currentTab === 'estimasi') ? 'active' : '' ?>" title="Perkiraan nilai jual stok gudang dengan harga mitra terbaru">
+                                    <i data-lucide="calculator" style="width: 14px; height: 14px; color: var(--ok-fg);"></i>
+                                    <span>Estimasi Stok</span>
                                 </a>
                             </li>
                             <li>

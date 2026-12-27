@@ -133,12 +133,12 @@ if (!$isLoggedIn) {
 // 2. PENANGANAN REQUEST AJAX / API ACTION (USER TERAUTENTIKASI)
 $action = $_GET['action'] ?? null;
 
-// Backup otomatis bulanan: dijalankan setelah halaman terkirim ke browser, hanya pada pembukaan halaman biasa
+// Backup otomatis berkala: dijalankan setelah halaman terkirim ke browser, hanya pada pembukaan halaman biasa
 if (!$action && $isLoggedIn && ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && empty($_GET['embed'])) {
     register_shutdown_function(function () {
         if (function_exists('fastcgi_finish_request')) { @fastcgi_finish_request(); }
         else { ignore_user_abort(true); while (ob_get_level() > 0) { @ob_end_flush(); } @flush(); }
-        \App\Services\BackupService::otomatisBulanan();
+        \App\Services\BackupService::otomatis();
     });
 }
 
@@ -1303,6 +1303,7 @@ if ($action) {
             case 'buat_backup':
             case 'hapus_backup':
             case 'unduh_backup':
+            case 'atur_backup':
                 if (!\App\Services\BackupService::boleh($_SESSION['user_login']['role'] ?? '')) {
                     Helper::jsonResponse(['success' => false, 'message' => 'Anda tidak memiliki izin mengelola backup.'], 403);
                     exit;
@@ -1318,8 +1319,16 @@ if ($action) {
                     exit;
                 }
                 if ($_SERVER['REQUEST_METHOD'] !== 'POST') throw new Exception("Metode request harus POST");
+                if ($action === 'atur_backup') {
+                    Helper::jsonResponse(['success' => true, 'message' => \App\Services\BackupService::aturJarakHari((int)($_POST['hari'] ?? 0), $uidBk)]);
+                    exit;
+                }
                 if ($action === 'hapus_backup') {
-                    Helper::jsonResponse(['success' => true, 'message' => \App\Services\BackupService::hapus((string)($_POST['nama'] ?? ''), $uidBk)]);
+                    $namaHapus = array_values(array_unique(array_map('strval', (array)($_POST['nama'] ?? []))));
+                    if (!$namaHapus) throw new Exception('Pilih backup yang akan dihapus.');
+                    foreach ($namaHapus as $n) \App\Services\BackupService::path($n); // periksa semua dulu, supaya tidak terhapus sebagian
+                    foreach ($namaHapus as $n) $pesanHapus = \App\Services\BackupService::hapus($n, $uidBk);
+                    Helper::jsonResponse(['success' => true, 'message' => count($namaHapus) > 1 ? count($namaHapus) . ' backup dihapus.' : $pesanHapus]);
                     exit;
                 }
                 $hasilBk = \App\Services\BackupService::buat($uidBk);
@@ -1403,17 +1412,49 @@ if ($action) {
 
             case 'profil_produk_simpan':
                 $role = $_SESSION['user_login']['role'] ?? '';
-                if (!\App\Services\ProfilProdukService::bolehEdit($role)) {
-                    Helper::jsonResponse(['success' => false, 'message' => 'Hanya Admin dan Supervisor yang bisa mengubah foto dan deskripsi.'], 403);
+                if (!\App\Services\ProfilProdukService::bolehUpload($role)) {
+                    Helper::jsonResponse(['success' => false, 'message' => 'Akun Anda tidak memiliki izin mengunggah foto produk.'], 403);
                 }
                 $itemId = (int)($_POST['item_id'] ?? 0);
                 $userId = (int)($_SESSION['user_login']['id'] ?? 0);
-                $detail = \App\Services\ProfilProdukService::simpan($itemId, $_POST, $_FILES['fotos'] ?? [], $userId);
+                $detail = \App\Services\ProfilProdukService::simpan($itemId, $_POST, $_FILES['fotos'] ?? [], $userId, \App\Services\ProfilProdukService::bolehEdit($role));
                 Helper::jsonResponse([
                     'success' => true,
                     'message' => 'Profil produk berhasil disimpan.',
                     'data'    => $detail,
                 ]);
+                exit;
+
+            // Koreksi surat jalan keluar (berat / harga jual); akunnya sama dengan menu Laba Rugi
+            case 'koreksi_periksa':
+            case 'koreksi_simpan':
+                if ($_SERVER['REQUEST_METHOD'] !== 'POST') throw new Exception("Metode request harus POST");
+                if (!\App\Core\Akses::lihatLabaRugi()) {
+                    Helper::jsonResponse(['success' => false, 'message' => 'Anda tidak memiliki izin mengoreksi surat jalan.'], 403);
+                    exit;
+                }
+                $barisKor = json_decode((string)($_POST['baris'] ?? ''), true);
+                if (!is_array($barisKor)) throw new Exception('Data koreksi tidak valid.');
+                $hasilKor = \App\Services\KoreksiService::simpan((int)($_POST['id'] ?? 0), $barisKor, (string)($_POST['alasan'] ?? ''),
+                    (float)($_POST['total_lama'] ?? 0), (int)($_SESSION['user_login']['id'] ?? 0), $action === 'koreksi_periksa');
+                Helper::jsonResponse(['success' => true, 'hasil' => $hasilKor,
+                    'message' => "{$hasilKor['sj']} dikoreksi (Revisi {$hasilKor['revisi']}). Cetak ulang surat jalannya untuk mitra."]);
+                exit;
+
+            // Koreksi penerimaan (berat / harga beli dari pemasok), ikut membetulkan nota mitra yang terkait
+            case 'koreksi_masuk_periksa':
+            case 'koreksi_masuk_simpan':
+                if ($_SERVER['REQUEST_METHOD'] !== 'POST') throw new Exception("Metode request harus POST");
+                if (!\App\Core\Akses::lihatLabaRugi()) {
+                    Helper::jsonResponse(['success' => false, 'message' => 'Anda tidak memiliki izin mengoreksi penerimaan.'], 403);
+                    exit;
+                }
+                $barisKor = json_decode((string)($_POST['baris'] ?? ''), true);
+                if (!is_array($barisKor)) throw new Exception('Data koreksi tidak valid.');
+                $hasilKor = \App\Services\KoreksiTerimaService::simpan(trim((string)($_POST['sj'] ?? '')), $barisKor, (string)($_POST['alasan'] ?? ''),
+                    (float)($_POST['total_lama'] ?? 0), (int)($_SESSION['user_login']['id'] ?? 0), $action === 'koreksi_masuk_periksa');
+                Helper::jsonResponse(['success' => true, 'hasil' => $hasilKor,
+                    'message' => "{$hasilKor['sj']} dikoreksi (Revisi {$hasilKor['revisi']})."]);
                 exit;
 
             default:
@@ -1455,7 +1496,7 @@ if ($page === 'mutasi') {
 }
 
 // Menu Laba Rugi hanya untuk akun tertentu (lihat Akses::AKUN_LABA_RUGI)
-if (in_array($page, ['profit_loss', 'coa', 'tutup_periode'], true) && !\App\Core\Akses::lihatLabaRugi()) {
+if (in_array($page, ['profit_loss', 'coa', 'tutup_periode', 'koreksi'], true) && !\App\Core\Akses::lihatLabaRugi()) {
     header('Location: index.php?page=dashboard');
     exit;
 }
@@ -1477,6 +1518,7 @@ $allowedPages = [
     'rekonsiliasi_bank'            => __DIR__ . '/views/rekonsiliasi_bank.php',
     'kas_bank'                     => __DIR__ . '/views/kas_bank.php',
     'surat_jalan'                  => __DIR__ . '/views/surat_jalan.php',
+    'koreksi'                      => __DIR__ . '/views/koreksi.php',
     'tutup_periode'                => __DIR__ . '/views/tutup_periode.php',
     'backup'                       => __DIR__ . '/views/backup.php',
     'profit_loss'                  => __DIR__ . '/views/profit_loss.php',
