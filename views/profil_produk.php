@@ -487,6 +487,14 @@ require_once __DIR__ . '/layout/header.php';
     .pp-dropzone-title span { color: var(--primary, #0284c7); text-decoration: underline; }
     .pp-dropzone-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
 
+    /* Layar sentuh: tombol Kamera dan Galeri menggantikan kotak seret dan tombol + */
+    .pp-pilih-sumber { display: none; gap: 8px; margin-top: 10px; }
+    .pp-pilih-sumber .btn { flex: 1; min-height: 48px; justify-content: center; gap: 8px; }
+    @media (pointer: coarse) {
+        .pp-pilih-sumber { display: flex; }
+        .pp-dropzone:not(.proses), .pp-mini-add { display: none !important; }
+    }
+
     .pp-field-label { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: var(--text-muted); text-transform: uppercase; margin-bottom: 6px; display: block; }
     .pp-desc-count { font-size: 11px; color: var(--text-muted); text-align: right; margin-top: 4px; }
     .pp-file-list { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; max-height: 145px; overflow-y: auto; }
@@ -849,6 +857,15 @@ require_once __DIR__ . '/layout/header.php';
                     <div class="pp-dropzone-sub">JPG, PNG, atau WEBP &middot; maksimal 3 MB, foto lebih besar otomatis dikecilkan</div>
                     <input type="file" id="ppFileInput" accept="image/jpeg,image/png,image/webp" multiple style="display: none;">
                 </div>
+                <div class="pp-pilih-sumber">
+                    <button type="button" class="btn btn-primary" onclick="document.getElementById('ppKameraInput').click();">
+                        <i data-lucide="camera" style="width: 18px; height: 18px;"></i><span>Kamera</span>
+                    </button>
+                    <button type="button" class="btn btn-outline" onclick="document.getElementById('ppFileInput').click();">
+                        <i data-lucide="image" style="width: 18px; height: 18px;"></i><span>Galeri</span>
+                    </button>
+                </div>
+                <input type="file" id="ppKameraInput" accept="image/*" capture="environment" style="display: none;">
                 <?php endif; ?>
             </div>
 
@@ -1087,6 +1104,7 @@ require_once __DIR__ . '/layout/header.php';
         const btn = document.getElementById('ppBtnSimpan');
         sedangProses = true;
         btn.disabled = true;
+        judul.parentElement.classList.add('proses');
         const ditolak = [];
         for (let i = 0; i < files.length; i++) {
             const f = files[i];
@@ -1113,6 +1131,7 @@ require_once __DIR__ . '/layout/header.php';
             }
         }
         judul.innerHTML = judulAwal;
+        judul.parentElement.classList.remove('proses');
         btn.disabled = false;
         sedangProses = false;
         if (ditolak.length) alert('Sebagian foto tidak bisa ditambahkan:\n' + ditolak.join('\n'));
@@ -1266,13 +1285,15 @@ require_once __DIR__ . '/layout/header.php';
         xhr.send(fd);
     };
 
-    const fileInput = document.getElementById('ppFileInput');
-    if (fileInput) {
-        fileInput.addEventListener('change', function () {
-            handleFiles(this.files);
-            this.value = '';
-        });
-    }
+    ['ppFileInput', 'ppKameraInput'].forEach(id => {
+        const input = document.getElementById(id);
+        if (input) {
+            input.addEventListener('change', function () {
+                handleFiles(this.files);
+                this.value = '';
+            });
+        }
+    });
 
     const dropzone = document.getElementById('ppDropzone');
     if (dropzone) {
